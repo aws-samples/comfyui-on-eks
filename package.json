@@ -16,14 +16,14 @@
   },
   "dependencies": {
     "@aws-quickstart/eks-blueprints": "1.19.0",
-    "aws-cdk": "2.1148.0",
-    "aws-cdk-lib": "2.276.0",
+    "aws-cdk": "2.1152.0",
+    "aws-cdk-lib": "2.280.0",
     "constructs": "10.8.1",
     "source-map-support": "0.5.21"
   },
   "overrides": {
-    "aws-cdk-lib": "2.276.0",
-    "aws-cdk": "2.1148.0",
+    "aws-cdk-lib": "2.280.0",
+    "aws-cdk": "2.1152.0",
     "lodash": "4.18.1",
     "js-yaml": "4.3.2",
     "yaml": "2.9.0",
@@ -32,9 +32,10 @@
     "qs": "6.17.1",
     "zod": "4.6.7",
     "glob@>=9.0.0 <14.0.2": "14.0.4",
-    "minimatch@>=7.0.0 <11.0.1": "11.0.5",
+    "minimatch@>=7.0.0 <11.0.8": "11.0.22",
     "browserslist": "4.28.9",
     "baseline-browser-mapping": "2.11.22",
-    "ts-deepmerge": "8.0.0"
+    "ts-deepmerge": "8.0.0",
+    "semver@>=7.0.0 <7.8.6": "7.8.6"
   }
 }

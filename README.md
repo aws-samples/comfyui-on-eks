@@ -12,7 +12,7 @@ A solution to deploy [ComfyUI](https://github.com/comfyanonymous/ComfyUI) on Ama
 6. **Secure Access via CloudFront VPC Origins**: [Amazon CloudFront](https://aws.amazon.com/cloudfront/) connects to the internal ALB via [VPC Origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html) — the ALB is never exposed to the internet.
 7. **Serverless Event-Triggered Model Synchronization**: S3 events trigger a Lambda function to sync model files across all GPU nodes via SSM.
 8. **CodeBuild for Builds and Model Downloads**: Container images and model downloads run on [AWS CodeBuild](https://aws.amazon.com/codebuild/) — no local Docker, GPU, disk space, or bandwidth required. Models download at 200+ MiB/s directly from HuggingFace to S3.
-9. **Amazon Bedrock Integration**: Built-in custom nodes for [Amazon Bedrock](https://aws.amazon.com/bedrock/) — image editing and upscaling (Stability AI), text-to-video (Luma Ray v2), prompt enhancement (Claude, Llama, Qwen3), and image understanding (vision models).
+9. **Amazon Bedrock Integration**: Built-in custom nodes for [Amazon Bedrock](https://aws.amazon.com/bedrock/) — text-to-video (Luma Ray v2), prompt enhancement (Claude, GPT, Mistral, Qwen3 and others), and image understanding (vision models).
 
 ## Security Considerations
 
@@ -78,7 +78,7 @@ You can also interact with ComfyUI by saving its workflow as a JSON file that's 
 
 ## Amazon Bedrock Integration
 
-This solution includes custom ComfyUI nodes that connect to [Amazon Bedrock](https://aws.amazon.com/bedrock/) foundation models, enabling cloud-powered image generation, video generation, editing, upscaling, and LLM-based prompt enhancement — all without managing model infrastructure.
+This solution includes custom ComfyUI nodes that connect to [Amazon Bedrock](https://aws.amazon.com/bedrock/) foundation models, enabling cloud-powered video generation, image understanding and LLM-based prompt enhancement — all without managing model infrastructure.
 
 The nodes communicate with Bedrock via EKS Pod Identity. The deploy script automatically creates a role with an IAM policy granting `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream`, `bedrock:StartAsyncInvoke`, and `bedrock:GetAsyncInvoke` permissions (scoped to the deployment region). No API keys or manual configuration are needed inside ComfyUI.
 
@@ -89,12 +89,6 @@ The nodes communicate with Bedrock via EKS Pod Identity. The deploy script autom
 | **Bedrock Text (Converse)** | Bedrock | Text generation via Converse API | Prompt enhancement, creative writing |
 | **Bedrock Vision (Converse)** | Bedrock | Image+text understanding via Converse API | Image captioning, scene analysis |
 | **Bedrock Luma Ray v2 (Video)** | Bedrock/Luma | Text/image-to-video generation | Short video clips (5-9s) written to S3 |
-| **Bedrock Stability Inpaint** | Bedrock/Stability | Mask-based inpainting | Fill masked regions with generated content |
-| **Bedrock Stability Remove Background** | Bedrock/Stability | Background removal (outputs image + mask) | Extract subjects; use Join Image with Alpha for a transparent PNG |
-| **Bedrock Stability Upscale** | Bedrock/Stability | Image upscaling (fast/conservative/creative) | Enhance resolution |
-| **Bedrock Stability Control** | Bedrock/Stability | Structure/sketch-guided generation | ControlNet-style depth/edge-guided output |
-| **Bedrock Stability Search & Replace** | Bedrock/Stability | Text-guided object replacement | Replace objects by description |
-| **Bedrock Stability Style Transfer** | Bedrock/Stability | Apply style from reference image | Transfer artistic style |
 
 ### Supported Models
 
@@ -116,21 +110,7 @@ The nodes communicate with Bedrock via EKS Pod Identity. The deploy script autom
 
 > The Converse nodes default to **Claude Haiku 5.5**. The Claude 5.x models reject the `temperature`/`topP` sampling knobs, so the nodes send those only when you change them from their defaults — the default path works across every listed model. Amazon Nova has been removed — the Nova line is being deprecated by AWS (Nova Premier already EOL; Nova Canvas/Reel removed earlier). Models in the [Bedrock Legacy state](https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html) with a March 30, 2027 end of life (Llama 3.3 and 4, Gemma 3, Nemotron Nano 9B v2, DeepSeek R1) have also been removed.
 
-**Image Editing (InvokeModel API)**
-
-| Model ID | Provider | Capability |
-|----------|----------|------------|
-| `stability.stable-image-inpaint-v1:0` | Stability AI | Inpainting |
-| `stability.stable-image-remove-background-v1:0` | Stability AI | Background removal |
-| `stability.stable-fast-upscale-v1:0` | Stability AI | Fast upscaling |
-| `stability.stable-conservative-upscale-v1:0` | Stability AI | Conservative upscaling |
-| `stability.stable-creative-upscale-v1:0` | Stability AI | Creative upscaling |
-| `stability.stable-image-control-structure-v1:0` | Stability AI | Depth/edge-guided generation |
-| `stability.stable-image-control-sketch-v1:0` | Stability AI | Sketch-guided generation |
-| `stability.stable-image-search-replace-v1:0` | Stability AI | Object replacement |
-| `stability.stable-style-transfer-v1:0` | Stability AI | Style transfer |
-
-> Bedrock has no Active text-to-image model left for these nodes. Stability AI moved SD 3.5 Large, Stable Image Core and Stable Image Ultra to the Bedrock Legacy state on November 9, 2026 (end of life May 9, 2027), so the Bedrock Stability Generate node has been removed. For text-to-image, use a local checkpoint (SD 3.5 Large or Medium, FLUX.1, SDXL, SD 1.5), which the auto-model-downloader fetches from Hugging Face. All the editing/upscale models above are **inference-profile only** — the nodes invoke them with the `us.` cross-region prefix (e.g. `us.stability.stable-fast-upscale-v1:0`), which the Pod Identity policy allows via the region-wildcarded inference-profile ARN.
+**Image generation and editing:** no Bedrock nodes. Stability AI moved every one of its Bedrock models to the [Legacy state](https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html) on November 9, 2026 (end of life May 9, 2027): SD 3.5 Large, Stable Image Core and Ultra, and all the editing models (inpaint, outpaint, upscale, remove background, control, search and replace/recolor, style transfer/guide, erase object). New customers can't use Legacy models, so all Bedrock Stability nodes have been removed. Use local models instead, which the auto-model-downloader fetches from Hugging Face: SD 3.5, FLUX.1, SDXL and SD 1.5 for text-to-image, SD 2 Inpainting or Qwen Image Edit for inpainting and editing, RealESRGAN for upscaling, and ControlNet or the Z-Image-Turbo Fun ControlNet Union for guided generation.
 
 **Video Generation (StartAsyncInvoke API)**
 
@@ -157,7 +137,7 @@ The nodes communicate with Bedrock via EKS Pod Identity. The deploy script autom
 
 ### Prerequisites
 
-1. Enable the desired model access in the [Bedrock console](https://console.aws.amazon.com/bedrock/home#/modelaccess) (Claude, Stability AI, Mistral, Qwen — the Converse nodes default to Claude Haiku; Amazon Nova has been removed as it is being deprecated)
+1. Enable the desired model access in the [Bedrock console](https://console.aws.amazon.com/bedrock/home#/modelaccess) (Claude, Mistral, Qwen, Luma — the Converse nodes default to Claude Haiku; Amazon Nova has been removed as it is being deprecated)
 2. For Luma Ray v2 video: provide an S3 bucket for video output (the node writes async results to S3)
 3. The deploy script handles all IAM configuration automatically
 
@@ -170,9 +150,9 @@ The nodes communicate with Bedrock via EKS Pod Identity. The deploy script autom
 
 **Image Generation** — Use a local checkpoint workflow (e.g. `test/test_workflows/sd3_api.json` for SD 3.5 Large or `flux_dev_ckpt.json` for FLUX.1-dev). Queue it and the auto-model-downloader fetches any missing model from S3 or Hugging Face first.
 
-**Upscaling** — Use the Stability Upscale node:
-1. Connect any IMAGE output from your workflow
-2. Select upscale mode (fast, conservative, or creative)
+**Upscaling** — Use a local upscale model:
+1. Add a **Load Upscale Model** node and pick `RealESRGAN_x4plus.safetensors`
+2. Connect it and any IMAGE output to an **Upscale Image (using Model)** node
 3. Connect the upscaled IMAGE to a save node
 
 **Video Generation** — Use the Bedrock Luma Ray v2 node:
@@ -360,7 +340,7 @@ The catalog is defined in `comfyui_image/custom_nodes/comfyui-auto-model-downloa
 | ComfyUI | v0.45.1 |
 | PyTorch | 2.14.1 (CUDA 13.2) |
 | Mountpoint S3 CSI Driver | v2.9.2 |
-| AWS CDK | aws-cdk-lib 2.276.0 (CLI 2.1148.0) |
+| AWS CDK | aws-cdk-lib 2.280.0 (CLI 2.1152.0) |
 | EKS Blueprints | 1.19.0 |
 | Node AMI | AL2023 GPU (driver 580+) |
 
@@ -402,6 +382,18 @@ The total cost of deploying this solution in us-west-2 is approximately **$450/m
 | `ComfyUI-on-EKS-ECR` | ECR repository, CodeBuild for container images, and CodeBuild for model downloads |
 
 ## Change logs
+
+### Stability editing nodes removed and security updates -- 2026.12.29
+
+- Removed all Bedrock Stability nodes (inpaint, outpaint, upscale, remove background, control
+  structure/sketch, search and replace, search and recolor, style transfer, style guide, erase
+  object). Stability AI moved every Bedrock Stability model to Legacy on 2026-11-09 (end of life
+  2027-05-09), and new customers can't use Legacy models. The auto-model-downloader no longer
+  offers Bedrock instead of the local inpainting and upscale models; Luma Ray v2 remains.
+  **Saved workflows that use a Bedrock Stability node need a local model instead.**
+- aws-cdk-lib 2.276.0 -> 2.280.0 (CLI 2.1148.0 -> 2.1152.0). Its bundled minimatch is now
+  11.0.22, which fixes GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. semver raised to 7.8.6
+  (GHSA-rfgr-cjwv-66j6).
 
 ### Stability model lifecycle and model download fixes -- 2026.11.10
 
