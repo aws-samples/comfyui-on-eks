@@ -1,12 +1,10 @@
 import io
-import json
 import base64
 import numpy as np
 from PIL import Image
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError, BotoCoreError
-import torch
 
 
 # Bedrock image/video invocations can take 30-120s; the default 60s read timeout
@@ -32,40 +30,6 @@ def _resolve_region(region=None):
 
 def get_bedrock_client(region=None):
     return boto3.client("bedrock-runtime", region_name=_resolve_region(region), config=_BEDROCK_CONFIG)
-
-
-def invoke_stability_model(client, model_id, body, with_alpha=False):
-    """Invoke a Stability InvokeModel call and return the first output image as a tensor.
-
-    Centralizes error handling for all Stability nodes: surfaces ClientError with
-    the model id and error code, and guards content-filtered / empty responses
-    instead of raising a bare KeyError/IndexError.
-    """
-    try:
-        response = client.invoke_model(
-            modelId=model_id,
-            body=json.dumps(body),
-            contentType="application/json",
-            accept="application/json",
-        )
-    except ClientError as e:
-        code = e.response.get("Error", {}).get("Code", "Unknown")
-        msg = e.response.get("Error", {}).get("Message", str(e))
-        raise RuntimeError(f"Bedrock InvokeModel failed for {model_id} [{code}]: {msg}") from e
-    except BotoCoreError as e:
-        raise RuntimeError(f"Bedrock InvokeModel failed for {model_id}: {e}") from e
-
-    result = json.loads(response["body"].read())
-    images = result.get("images")
-    if not images:
-        finish = result.get("finish_reasons") or result.get("finishReasons")
-        raise RuntimeError(
-            f"Bedrock model {model_id} returned no image "
-            f"(finish_reasons={finish}); the request may have been content-filtered."
-        )
-    if with_alpha:
-        return bytes_to_tensor_and_mask(base64.b64decode(images[0]))
-    return base64_to_tensor(images[0])
 
 
 def invoke_converse(client, kwargs):
@@ -122,44 +86,3 @@ def tensor_to_base64(image_tensor, format="PNG", max_dim=None):
     return base64.b64encode(tensor_to_bytes(image_tensor, format, max_dim)).decode("utf-8")
 
 
-def mask_to_bytes(mask_tensor, format="PNG"):
-    # MASK tensors are [batch, H, W]; take the first element explicitly (single-image contract).
-    m = mask_tensor[0] if mask_tensor.dim() == 3 else mask_tensor
-    mask_array = (m.cpu().numpy() * 255).astype(np.uint8)
-    img = Image.fromarray(mask_array, mode="L")
-    buffer = io.BytesIO()
-    img.save(buffer, format=format)
-    return buffer.getvalue()
-
-
-def mask_to_base64(mask_tensor, format="PNG"):
-    return base64.b64encode(mask_to_bytes(mask_tensor, format)).decode("utf-8")
-
-
-def bytes_to_tensor(image_bytes):
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img_array = np.array(img).astype(np.float32) / 255.0
-    return torch.from_numpy(img_array).unsqueeze(0)
-
-
-def base64_to_tensor(b64_string):
-    return bytes_to_tensor(base64.b64decode(b64_string))
-
-
-def bytes_to_tensor_and_mask(image_bytes):
-    """Decode a possibly-transparent image into (IMAGE, MASK).
-
-    Stability's remove-background returns an RGBA PNG whose transparent pixels still
-    carry the ORIGINAL colours, so a plain .convert("RGB") silently brings the removed
-    background back. Here the RGB is composited onto black by alpha (the removal is
-    visible in previews), and the MASK follows ComfyUI's LoadImage convention
-    (1.0 = transparent/background), so core's "Join Image with Alpha" node rebuilds a
-    transparent RGBA image from the two outputs.
-    """
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
-    rgba = np.array(img).astype(np.float32) / 255.0
-    alpha = rgba[..., 3:4]
-    rgb = rgba[..., :3] * alpha
-    image = torch.from_numpy(rgb).unsqueeze(0)
-    mask = torch.from_numpy(1.0 - alpha[..., 0]).unsqueeze(0)
-    return image, mask

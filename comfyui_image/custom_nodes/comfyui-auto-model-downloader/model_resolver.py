@@ -44,20 +44,10 @@ NODE_INPUT_MODEL_FIELDS = {
 }
 
 
-# Text-to-image checkpoints no longer have a Bedrock alternative: all three Bedrock
-# Stability text-to-image models went Legacy on 2026-11-09 (EOL 2027-05-09), so the
-# downloader fetches those checkpoints instead of offering Bedrock.
+# Only Luma Ray v2 is offered as a Bedrock alternative. Every Bedrock Stability model
+# (text-to-image, inpaint, upscale and the other editing models) went Legacy on 2026-11-09
+# (EOL 2027-05-09), so the downloader fetches those local models instead of offering Bedrock.
 BEDROCK_ALTERNATIVES = {
-    "checkpoints/512-inpainting-ema.safetensors": {
-        "node": "BedrockStabilityInpaint",
-        "capability": "inpainting",
-        "description": "Stability Inpaint via Bedrock (no download needed)",
-    },
-    "upscale_models/RealESRGAN_x4plus.safetensors": {
-        "node": "BedrockStabilityUpscale",
-        "capability": "upscale",
-        "description": "Stability Upscale (fast/conservative/creative) via Bedrock (no download needed)",
-    },
     "checkpoints/svd.safetensors": {
         "node": "BedrockLumaRay",
         "capability": "video-generation",
