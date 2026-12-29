@@ -385,100 +385,44 @@ The total cost of deploying this solution in us-west-2 is approximately **$450/m
 
 ## Change logs
 
-### Stability editing nodes removed and security updates -- 2026.12.29
+### 2026.12.29 -- Bedrock Stability nodes removed, security updates
 
-- Removed all Bedrock Stability nodes (inpaint, outpaint, upscale, remove background, control
-  structure/sketch, search and replace, search and recolor, style transfer, style guide, erase
-  object). Stability AI moved every Bedrock Stability model to Legacy on 2026-11-09 (end of life
-  2027-05-09), and new customers can't use Legacy models. The auto-model-downloader no longer
-  offers Bedrock instead of the local inpainting and upscale models; Luma Ray v2 remains.
-  **Saved workflows that use a Bedrock Stability node need a local model instead.**
-- aws-cdk-lib 2.276.0 -> 2.280.0 (CLI 2.1148.0 -> 2.1152.0). Its bundled minimatch is now
-  11.0.22, which fixes GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. semver raised to 7.8.6
-  (GHSA-rfgr-cjwv-66j6).
-- `deploy_infra.sh` skips the CloudFront stack, with a warning and a `kubectl port-forward`
-  command, when VPC Block Public Access is on, instead of failing after the VpcOrigin times out.
+- **Breaking:** all Bedrock Stability editing nodes are removed. Stability AI moved every Bedrock
+  model to Legacy (end of life 2027-05-09), and new customers can't use Legacy models. Use the
+  local inpaint, upscale and ControlNet models instead.
+- aws-cdk-lib 2.280.0 clears the remaining Dependabot alerts (minimatch, semver).
+- The deploy skips CloudFront with a clear message when VPC Block Public Access is on.
 
-### Stability model lifecycle and model download fixes -- 2026.11.10
+### 2026.11.10 -- Model lifecycle and platform refresh
 
-- Removed the Bedrock Stability Generate node: Stability AI moved all three Bedrock text-to-image
-  models (SD 3.5 Large, Stable Image Core, Stable Image Ultra) to Legacy on 2026-11-09; end of
-  life 2027-05-09. Text-to-image now runs on local checkpoints; SD3.5 Large and Medium open
-  weights are in the auto-download catalog from the Comfy-Org Hugging Face repo, replacing the
-  gated `sd3_medium` entry. The auto-model-downloader no longer offers a Bedrock alternative for
-  text-to-image checkpoints.
-- Removed Converse models in the Bedrock Legacy state (end of life 2027-03-30, per the public
-  Bedrock model lifecycle page): Llama 3.3 70B, Llama 4 Scout and Maverick, Gemma 3 27B and 12B,
-  Nemotron Nano 9B v2, DeepSeek R1.
-- Added Converse models, each verified to answer through the node's call shape in us-west-2:
-  xAI Grok 4.7 (text + vision), gpt-oss-120b, Nemotron Nano 3 30B, DeepSeek V3.2, MiniMax M2.5,
-  GLM-5, Qwen3-Next 80B (text), and Ministral 3 8B/14B (vision). GLM-5.3 and Kimi K3.1 were
-  left out because they throttled on every call in a default-quota account.
-- ComfyUI v0.41.3 -> v0.44.2, PyTorch 2.13.0 -> 2.14.1 (torchvision 0.29.1), aws-cli sidecar
-  2.38.1 -> 2.40.0, aws-cdk-lib 2.273.0 -> 2.276.0 (CLI 2.1145.0 -> 2.1148.0). ComfyUI now starts with `--offline`, which disables the deploy-to-cloud
-  upload route added in v0.44 (`POST /api/deploy/bundle`) and Comfy-Org partner nodes.
-- Fixed Bedrock Stability Remove Background returning the original image: Bedrock's RGBA output
-  keeps the original colours under transparent pixels, and the node dropped the alpha channel.
-  It now outputs the subject on black plus a `mask` of the removed background.
-- SD 2.1 and SD 2 Inpainting: Stability removed the original Hugging Face repos; the catalog and
-  model buildspec now use the `sd2-community` mirror, pinned by sha256.
-- Model downloads now fail on HTTP errors (`curl -f`) instead of uploading the error body to S3.
-- Auto-model-downloader: added a models-bucket grant to the Pod Identity role (S3 reads were
-  returning 403) and replaced the `curl` Hugging Face fallback with `requests` (the image has no curl).
-- Image build uses the in-region Ubuntu EC2 archive mirror.
-- Platform refresh: EKS 1.35 -> 1.36 (kube-proxy v1.36.0-eksbuild.65, VPC CNI v1.23.3), Karpenter
-  1.9.0 -> 1.15.1, Mountpoint S3 CSI 2.7.0 -> 2.9.2, GPU Operator v26.3.2 -> v26.7.2 (device plugin
-  and GFD v0.17.0 -> v0.20.1), ComfyUI v0.44.2 -> v0.45.1, CUDA base 13.0.3 -> 13.2.1 (torch 2.14.1
-  cu132), model-sync Lambda Python 3.12 -> 3.14, CodeBuild standard:7.0 -> standard:8.0, and
-  deploy-host tooling kubectl v1.32.4 -> v1.36.6, eksctl v0.208.0 -> v0.231.0, CDK CLI -> 2.1148.0.
-- npm overrides for zod 4.6.7, qs 6.17.1, glob 14.0.4 and minimatch 11.0.5.
+- **Breaking:** the Bedrock Stability Generate node and Legacy Converse models (Llama, Gemma,
+  DeepSeek R1) are removed. Text-to-image runs on local checkpoints. New Converse models added,
+  including Grok 4.7, gpt-oss and DeepSeek V3.2.
+- Platform: EKS 1.36, Karpenter 1.15, ComfyUI v0.45.1, CUDA 13.2, PyTorch 2.14.
+- ComfyUI starts with `--offline`, which blocks the route that uploads installation details to
+  Comfy-Org's cloud.
+- First-time deploys into new accounts work: the GPU instance store is mounted correctly, Spot
+  launches succeed, and broken Hugging Face model sources are replaced and pinned by sha256.
 
-### ComfyUI Upgrade -- 2026.10.19
+### 2026.10.19 -- ComfyUI upgrade
 
-- Upgraded ComfyUI v0.21.1 -> v0.41.3 (pinned to commit `8713616`, released 2026-10-17).
-  Chose the newest patch (`.3`) tag one minor behind the v0.42.x line cut the prior day,
-  to pick up a few days of soak rather than tracking the bleeding edge.
-- Unlocks newer native model support added since v0.21.1 (Flux.2, Z-Image, Qwen Image Edit,
-  Wan 2.2 refinements, LTX-Video 2, HunyuanVideo 1.5, SD3.5 improvements, newer 3D/vision).
-- ComfyUI-Florence2 kept at v1.1.0 (`9ece3de`) — verified as the current tip of main; since
-  commit `9acc6e9` it runs the model natively without `transformers`, reducing version risk.
-- No CDK/infrastructure changes — container image only. Rebuild via the `comfyui-model-download`
-  sibling CodeBuild image build, then functional smoke test required before merge:
-  load the UI, run a Tier-1 workflow (z_image_turbo), exercise a Bedrock node, and trigger the
-  auto-model-downloader on a missing model to confirm the `folder_paths` monkeypatches and the
-  `/auto-model-downloader/*` routes still bind against the new core.
+- ComfyUI v0.21.1 -> v0.41.3, adding native support for Flux.2, Z-Image, Qwen Image Edit,
+  Wan 2.2 and LTX-Video 2.
 
-### Security Hardening -- 2026.06.19
+### 2026.06.19 -- Security hardening
 
-- Upgraded to EKS 1.35, Karpenter 1.9.0, NVIDIA GPU Operator v26.3.2
-- Fixed all HIGH/MEDIUM findings from Holmes security assessment (CSR rubric)
-- Scoped IAM policies to specific resource ARN patterns (removed all unnecessary wildcards)
-- Added S3 checksum verification for model sync operations
-- Replaced innerHTML with DOM API to eliminate XSS vectors
-- Added path validation to test utilities
-- Pinned all dependencies (npm exact versions + overrides, pip pins, git commit SHAs)
-- Added SHA256 verification for eksctl/kubectl downloads
-- Scoped NetworkPolicy ingress to ALB subnet CIDRs, restricted egress to DNS + HTTPS
-- Added S3 server access logging for the models bucket
-- Eliminated all npm audit vulnerabilities via dependency overrides
-- Rebuilt container images with explicit OS security package upgrades
+- Fixed all high and medium findings from a security assessment: least-privilege IAM,
+  NetworkPolicy restricted to the ALB subnets, pinned dependencies with checksum verification,
+  and S3 access logging.
 
-### Major Upgrade -- 2026.05.20
+### 2026.05.20 -- Major upgrade
 
-- Upgraded to EKS 1.32 (standard support), Karpenter 1.3.0, PyTorch 2.12.0, ComfyUI v0.21.1
-- Moved container builds to AWS CodeBuild (no local Docker required)
-- Switched to CloudFront VPC Origins (ALB stays internal, never internet-facing)
-- GPU Operator driver/toolkit disabled (pre-installed in AL2023 GPU AMI with NVIDIA 580+)
-- CUDA upgraded from 12.x to 13.0.3
-- S3 CSI driver upgraded to v2.5.0
-- All resources tagged `Project: comfyui-on-eks` via CDK global tags
-- IAM policies scoped to least privilege (removed AdministratorAccess, S3FullAccess on nodes)
-- Removed `PROJECT_NAME` indirection — simplified to single fixed naming convention
-- Added stack descriptions to all CloudFormation stacks
+- CloudFront VPC origins keep the ALB internal, container builds moved to CodeBuild, and EKS,
+  Karpenter, CUDA and the S3 CSI driver were upgraded.
 
-### Automatic Deployment -- 2024.12.26
+### 2024.12.26 -- Automatic deployment
 
-Automatic deployment scripts in `comfyui-on-eks/auto_deploy/`, supports Ubuntu and macOS.
+- Deployment scripts in `auto_deploy/` for Ubuntu and macOS.
 
 ### Flux / SD3 / Custom Nodes Support
 
