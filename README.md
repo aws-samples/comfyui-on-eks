@@ -219,6 +219,8 @@ This deploys all stacks in order:
 
 After deployment, access ComfyUI via the CloudFront URL output by the `ComfyUI-on-EKS-CloudFront` stack.
 
+If [VPC Block Public Access](https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html) is turned on in the account and Region, CloudFront VPC origins can't attach to the VPC's subnets, so `deploy_infra.sh` skips the CloudFront stack and prints a warning. The script doesn't change that setting. ComfyUI still runs behind the internal ALB; reach it with `kubectl port-forward svc/comfyui-service 8848:8848` and open http://localhost:8848. To use CloudFront, ask your account's security owner whether a Block Public Access exclusion for the VPC's private subnets is allowed, then deploy the `ComfyUI-on-EKS-CloudFront` stack.
+
 ### 5. Delete all resources
 
 ```shell
@@ -394,6 +396,8 @@ The total cost of deploying this solution in us-west-2 is approximately **$450/m
 - aws-cdk-lib 2.276.0 -> 2.280.0 (CLI 2.1148.0 -> 2.1152.0). Its bundled minimatch is now
   11.0.22, which fixes GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. semver raised to 7.8.6
   (GHSA-rfgr-cjwv-66j6).
+- `deploy_infra.sh` skips the CloudFront stack, with a warning and a `kubectl port-forward`
+  command, when VPC Block Public Access is on, instead of failing after the VpcOrigin times out.
 
 ### Stability model lifecycle and model download fixes -- 2026.11.10
 
