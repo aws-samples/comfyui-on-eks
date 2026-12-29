@@ -149,7 +149,7 @@ install_npm() {
 }
 
 install_cdk() {
-    npm install -g aws-cdk@2.1148.0
+    npm install -g aws-cdk@2.1152.0
     cdk version
 }
 

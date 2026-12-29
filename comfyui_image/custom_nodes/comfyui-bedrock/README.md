@@ -1,6 +1,6 @@
 # Amazon Bedrock Nodes for ComfyUI
 
-Custom nodes that integrate Amazon Bedrock foundation models into ComfyUI workflows. Access text generation, image understanding, image generation, and video creation without local GPU models — all inference runs on AWS.
+Custom nodes that integrate Amazon Bedrock foundation models into ComfyUI workflows. Access text generation, image understanding and video creation without local GPU models — all inference runs on AWS.
 
 ## Text & Vision Nodes (Converse API)
 
@@ -65,44 +65,29 @@ Sends an image + text prompt to a multimodal model. Use for image captioning, sc
 
 ## Image Generation & Editing
 
-### Image Generation
+Bedrock has no Active image model left for these nodes, so all Bedrock Stability
+nodes have been removed. Stability AI moved every one of its Bedrock models to the
+[Legacy state](https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html)
+on November 9, 2026, with end of life on May 9, 2027. That covers text-to-image
+(SD 3.5 Large, Stable Image Core and Ultra) and every editing model (inpaint,
+outpaint, upscale, remove background, control structure and sketch, search and
+replace, search and recolor, style transfer, style guide and erase object).
+New customers can't use Legacy models. Amazon's own image models (Nova Canvas,
+Titan Image Generator) are deprecated too.
 
-Bedrock no longer has an Active text-to-image model to wire here. Amazon's native
-image models (Nova Canvas, Titan Image Generator) are deprecated, and Stability AI
-moved all three of its Bedrock text-to-image models (SD 3.5 Large, Stable Image
-Core, Stable Image Ultra) to the Legacy state on November 9, 2026 (end of life
-May 9, 2027), so the **Bedrock Stability Generate** node has been removed.
+Use local models on the GPU node instead. The auto-model-downloader fetches them
+from Hugging Face the first time a workflow needs them:
 
-For text-to-image, use a local checkpoint on the GPU node instead. SD 3.5 Large
-and Medium, FLUX.1, SDXL and SD 1.5 are in the auto-model-downloader catalog and
-are fetched from Hugging Face the first time a workflow needs them.
+| Task | Local alternative |
+|------|-------------------|
+| Text-to-image, image-to-image | SD 3.5 Large / Medium, FLUX.1, SDXL, SD 1.5 checkpoints |
+| Inpainting | SD 2 Inpainting (`512-inpainting-ema`) or Qwen Image Edit |
+| Upscaling | RealESRGAN x4plus (`upscale_models/`) |
+| Structure / sketch guided generation | SD 1.5 ControlNet (depth, scribble, openpose) or Z-Image-Turbo Fun ControlNet Union |
+| Instruction-based editing (replace, recolor, erase) | Qwen Image Edit or FLUX.2 |
 
-The Stability editing models are separate and still Active:
-
-| Former Nova Canvas task | Use instead |
-|-------------------------|-------------|
-| TEXT_IMAGE / IMAGE_VARIATION | Local SD 3.5 / FLUX / SDXL checkpoint |
-| INPAINTING | **Bedrock Stability Inpaint** |
-| OUTPAINTING | **Bedrock Stability Outpaint** |
-| BACKGROUND_REMOVAL | **Bedrock Stability Remove Background** |
-| COLOR_GUIDED_GENERATION | **Bedrock Stability Search & Recolor** / **Style Guide** |
-
-See the Stability sections below for inputs and model IDs.
-
-### Stability AI Nodes
-
-| Node | Capability | Model |
-|------|-----------|-------|
-| Bedrock Stability Inpaint | Fill masked regions | stable-image-inpaint-v1 |
-| Bedrock Stability Outpaint | Extend image borders | stable-outpaint-v1 |
-| Bedrock Stability Upscale | Upscale (fast/conservative/creative) | 3 model variants |
-| Bedrock Stability Remove Background | Background removal; outputs `image` (subject on black) and `mask` (1 = removed background). Wire both into core's **Join Image with Alpha** to save a transparent PNG | stable-image-remove-background-v1 |
-| Bedrock Stability Control (Structure/Sketch) | Guided generation from control image | structure + sketch variants |
-| Bedrock Stability Search & Replace | Find and replace objects by description | stable-image-search-replace-v1 |
-| Bedrock Stability Search & Recolor | Find and recolor objects | stable-image-search-recolor-v1 |
-| Bedrock Stability Style Transfer | Transfer style between images | stable-style-transfer-v1 |
-| Bedrock Stability Style Guide | Style-guided generation | stable-image-style-guide-v1 |
-| Bedrock Stability Erase Object | Remove objects via mask | stable-image-erase-object-v1 |
+Background removal and style transfer have no local model in this solution; add a
+community custom node for them if you need them.
 
 ## Video Generation
 
@@ -120,16 +105,6 @@ Text-to-video and image-to-video via Luma Ray v2. Produces 5-9 second clips with
 | Bedrock Text (Converse) | Bedrock | Text generation with 19 LLMs |
 | Bedrock Vision (Converse) | Bedrock | Image understanding with 8 multimodal models |
 | Bedrock Luma Ray v2 (Video) | Bedrock/Luma | Text/image-to-video |
-| Bedrock Stability Inpaint | Bedrock/Stability | Mask-based inpainting |
-| Bedrock Stability Outpaint | Bedrock/Stability | Extend image boundaries |
-| Bedrock Stability Upscale | Bedrock/Stability | Image upscaling (3 modes) |
-| Bedrock Stability Remove Background | Bedrock/Stability | Background removal |
-| Bedrock Stability Control | Bedrock/Stability | Structure/sketch-guided generation |
-| Bedrock Stability Search & Replace | Bedrock/Stability | Text-guided object replacement |
-| Bedrock Stability Search & Recolor | Bedrock/Stability | Text-guided recoloring |
-| Bedrock Stability Style Transfer | Bedrock/Stability | Style transfer between images |
-| Bedrock Stability Style Guide | Bedrock/Stability | Style-guided generation |
-| Bedrock Stability Erase Object | Bedrock/Stability | Mask-based object removal |
 
 ## Requirements
 

@@ -464,6 +464,21 @@ wait_for_comfyui_ready() {
 
 cdk_deploy_cloudfront() {
     echo "==== Start deploying CloudFront ===="
+    # CloudFront VPC origins cannot attach to subnets covered by VPC Block Public Access
+    # (the VpcOrigin fails to stabilize and the stack rolls back after ~10 minutes).
+    # Detect it up front instead of failing late. This script never changes the setting.
+    BPA_MODE=$(aws ec2 describe-vpc-block-public-access-options --region $AWS_DEFAULT_REGION \
+        --query "VpcBlockPublicAccessOptions.InternetGatewayBlockMode" --output text 2>/dev/null)
+    if [ -n "$BPA_MODE" ] && [ "$BPA_MODE" != "off" ] && [ "$BPA_MODE" != "None" ]; then
+        echo "WARNING: VPC Block Public Access is '$BPA_MODE' in this account/region, so CloudFront"
+        echo "         VPC origins cannot be created. Skipping the CloudFront stack."
+        echo "         ComfyUI is running behind the internal ALB. To reach it, either:"
+        echo "           kubectl port-forward svc/comfyui-service 8848:8848   (then open http://localhost:8848)"
+        echo "         or ask your account security owner whether a Block Public Access exclusion for the"
+        echo "         VPC's private subnets is allowed, then run: cd $CDK_DIR && $CDK deploy $CLOUDFRONT_STACK"
+        echo "==== Skipped CloudFront ===="
+        return 0
+    fi
     cd "$CDK_DIR" && "$CDK" deploy "$CLOUDFRONT_STACK" --require-approval never
     if [ $? -ne 0 ]; then
         echo "CloudFront deploy failed"
@@ -512,5 +527,5 @@ echo "=========================================="
 echo "  Deployment complete! (${elapsed}s)"
 echo "=========================================="
 echo ""
-echo "Access ComfyUI via the CloudFront URL above."
+echo "Access ComfyUI via the CloudFront URL above (or the port-forward command if CloudFront was skipped)."
 echo "Note: Enable Bedrock model access in the console for the models you want to use."
